@@ -37,11 +37,27 @@ work can be scoped.
 Run `npm ci && npm run typecheck && npm test && npm run build && npm run ios:sync` before merging.
 
 The bundle ID is still the unregistered `com.amazegen.arize.dev`. When Curtis confirms the
-production ID (suggested `com.amazegen.arize`), change it in four places together:
-`capacitor.config.ts` (`appId`), `project.pbxproj` (`PRODUCT_BUNDLE_IDENTIFIER`, both
-configurations), `Info.plist` (`CFBundleURLName`/`CFBundleURLSchemes`) and
-`src/account/config.ts` (`callback`), then add the new callback to the adult Supabase Auth
-redirect allow list.
+production ID (suggested `com.amazegen.arize`), run `npm run ios:set-identity` as described below.
+
+## Later changes on this branch (December 11, afternoon)
+
+- **Reminder scheduler:** new `GET /api/notifications/cron` for Vercel Cron, listed in
+  `vercel.json` to run once a minute. It does nothing unless `BROWSER_PUSH_CRON_ENABLED=true`
+  and `CRON_SECRET` (32+ characters, different from `BROWSER_PUSH_DISPATCH_SECRET`) are set,
+  and it still needs every existing push flag before anything is sent. It shares one dispatch
+  runner with the existing POST route and skips the sign-in middleware like that route.
+  Per-minute cron needs a Vercel Pro team; confirm the Arize Team plan before merging, because
+  a Hobby team rejects a per-minute schedule at deploy time.
+- **Key helper:** `node scripts/push-generate-vapid.mjs` prints a new adult Web Push key pair to
+  paste into Vercel. Nothing is saved or sent.
+- **App identity in one step:** `npm run ios:set-identity -- com.amazegen.arize` (from
+  `apps/mobile`) updates the bundle ID, URL scheme and sign-in callback together. A test checks
+  they match. Then add `<id>://auth/callback` to the adult Supabase Auth redirect list.
+- **Privacy manifest:** now declares email, name, user ID, user content and purchase history as
+  linked to the account, not used for tracking, for app functionality only. Draft for AmazeGen
+  review; it must match the App Store answers and the published policy.
+- Checks run: root lint, typecheck and 125 tests; optimized web build (fictional settings);
+  mobile typecheck, 21 tests and Vite build.
 
 ## Reminders: why the two test notifications did not appear
 
