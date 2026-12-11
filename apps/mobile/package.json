@@ -11,7 +11,8 @@
     "ios:add": "cap add ios --packagemanager SPM",
     "ios:sync": "cap sync ios",
     "ios:check": "node scripts/check-ios.mjs",
-    "ios:build:simulator": "node scripts/check-ios.mjs --build"
+    "ios:build:simulator": "node scripts/check-ios.mjs --build",
+    "ios:set-identity": "node scripts/set-identity.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",
