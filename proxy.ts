@@ -12,8 +12,8 @@ export async function proxy(request: NextRequest) {
   // Never turn a missing bearer into cookie authentication or weaken web CSRF.
   if (request.nextUrl.pathname.startsWith('/api/native/v1/')) return NextResponse.next()
   // Public resources never refresh Auth or cache private pages. Dispatch applies
-  // its own independent server secret; the worker has no fetch/cache handler.
-  if (['/push-sw.js', '/manifest.webmanifest', '/api/notifications/dispatch'].includes(request.nextUrl.pathname)) {
+  // its own independent server secret (cron uses CRON_SECRET); the worker has no fetch/cache handler.
+  if (['/push-sw.js', '/manifest.webmanifest', '/api/notifications/dispatch', '/api/notifications/cron'].includes(request.nextUrl.pathname)) {
     if (process.env.ARIZE_EDITION === 'student') return new NextResponse('Not found', { status: 404 })
     return NextResponse.next()
   }

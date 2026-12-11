@@ -27,5 +27,6 @@ test('cron route reuses the shared dispatcher and exposes no provider detail', (
   assert.doesNotMatch(route, /console\.|endpoint|p256dh/)
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.deepEqual(vercel.crons, [{ path: '/api/notifications/cron', schedule: '* * * * *' }])
+  assert.match(readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8'), /'\/api\/notifications\/cron'\]/)
   assert.match(readFileSync(new URL('../.env.example', import.meta.url), 'utf8'), /BROWSER_PUSH_CRON_ENABLED=false/)
 })
