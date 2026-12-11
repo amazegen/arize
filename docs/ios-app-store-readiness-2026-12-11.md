@@ -46,8 +46,8 @@ production ID (suggested `com.amazegen.arize`), run `npm run ios:set-identity` a
   and `CRON_SECRET` (32+ characters, different from `BROWSER_PUSH_DISPATCH_SECRET`) are set,
   and it still needs every existing push flag before anything is sent. It shares one dispatch
   runner with the existing POST route and skips the sign-in middleware like that route.
-  Per-minute cron needs a Vercel Pro team; confirm the Arize Team plan before merging, because
-  a Hobby team rejects a per-minute schedule at deploy time.
+  Per-minute cron needs a Vercel Pro team; the owner confirmed on December 11 that the Arize
+  Team is on Pro.
 - **Key helper:** `node scripts/push-generate-vapid.mjs` prints a new adult Web Push key pair to
   paste into Vercel. Nothing is saved or sent.
 - **App identity in one step:** `npm run ios:set-identity -- com.amazegen.arize` (from
