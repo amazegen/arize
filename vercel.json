@@ -10,7 +10,14 @@
       "codex/phase-6-marketing-site": false,
       "codex/phase-7-push-ios": false,
       "codex/phase-7-native-features": false,
-      "dex/membership-nonstripe-audit": false
+      "dex/membership-nonstripe-audit": false,
+      "ios/app-store-readiness": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/notifications/cron",
+      "schedule": "* * * * *"
+    }
+  ]
 }

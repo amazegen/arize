@@ -1,8 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
-import { dispatchPush } from '@/lib/notifications/delivery'
 import { pushStore } from '@/lib/notifications/server'
 import { pushEnabled,pushHealth } from '@/lib/notifications/policy'
-import { boundedPushTransport } from '@/lib/notifications/transport'
+import { runDispatch } from '@/lib/notifications/run-dispatch'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -23,11 +22,6 @@ export async function GET(request:Request){
 export async function POST(request: Request) {
   if (process.env.ARIZE_EDITION !== 'adult') return new Response(null, { status: 404, headers })
   if (!authorized(request)) return new Response(null, { status: 401, headers })
-  if (!pushEnabled(process.env) || process.env.BROWSER_PUSH_SEND_ENABLED !== 'true') return Response.json({ state: 'disabled' }, { headers })
-  try {
-    const store=pushStore(),result=await dispatchPush(store,process.env,boundedPushTransport())
-    let monitoringUnavailable=false
-    try{await store.call('browser_push_record_run',{p_summary:result})}catch{monitoringUnavailable=true}
-    return Response.json({...result,monitoringUnavailable}, {status:result.state==='partial'?503:200,headers})
-  } catch { return Response.json({ error: 'Reminder dispatch unavailable.' }, { status: 503, headers }) }
+  const outcome = await runDispatch(process.env)
+  return Response.json(outcome.body, { status: outcome.status, headers })
 }
