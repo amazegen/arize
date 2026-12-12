@@ -63,11 +63,14 @@ export function StudentAccessMessage({ message }: { message: string }) {
         </p>
         <p>
           {t(
-            "Student access is invitation-only. Signing in does not enroll you or approve school consent.",
-            "Solo puedes acceder al piloto con una invitación. Iniciar sesión no te inscribe ni aprueba el permiso escolar.",
+            "Student access requires administrator approval and verified consent. Signing in or selecting a school does not enroll you.",
+            "El acceso requiere aprobación y consentimiento verificado. Iniciar sesión o elegir una escuela no te inscribe.",
           )}{" "}
         </p>
         <div className="student-inline" style={{ margin: "24px 0" }}>
+          <Link className="student-secondary" href="/student/enrollment">
+            {t("My school access request", "Mi solicitud de acceso escolar")}
+          </Link>
           <Link className="student-secondary" href="/student/privacy">
             {t("My data & privacy help", "Mis datos y ayuda de privacidad")}
           </Link>

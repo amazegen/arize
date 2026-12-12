@@ -6,6 +6,7 @@ import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal/consent";
 import { isStudentEdition } from "@/lib/student/policy";
 import { verifiedAccountDestination } from "@/lib/student/account-server";
+import { studentAuthOrigin } from "@/lib/student/auth-origin";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -34,9 +35,11 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       if (isStudentEdition()) {
+        const studentOrigin = studentAuthOrigin(request);
+        if (!studentOrigin) return new NextResponse(null, { status: 400 });
         const { data: { user } } = await supabase.auth.getUser();
         const destination = user ? await verifiedAccountDestination(supabase, user.id) : null;
-        return NextResponse.redirect(`${origin}${destination ?? "/student/sign-in?error=access-check"}`);
+        return NextResponse.redirect(`${studentOrigin}${destination ?? "/student/sign-in?error=access-check"}`);
       }
       // Check if user has completed onboarding
       const {
@@ -71,6 +74,6 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(
-    `${origin}${isStudentEdition() ? "/student/sign-in" : "/sign-in"}?error=auth-failed`,
+    `${isStudentEdition() ? studentAuthOrigin(request) ?? origin : origin}${isStudentEdition() ? "/student/sign-in" : "/sign-in"}?error=auth-failed`,
   );
 }

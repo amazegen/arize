@@ -9,7 +9,7 @@ export default async function StaffEntryPage() {
   if (session.ok) {
     const destination = await verifiedAccountDestination(session.supabase, session.user.id);
     if (!destination) return <StudentStaffEntry initial={null} signupReady={false} error="Your assigned workspace could not be verified. Please refresh before continuing." />;
-    if (destination === "/student") redirect(destination);
+    if (destination === "/student" || destination === "/student/enrollment") redirect(destination);
   }
   if (session.ok && (session.state.role || session.state.operator)) redirect(staffDestination(session.state));
   return <StudentStaffEntry initial={session.ok ? session.state : null} signupReady={process.env.STUDENT_STAFF_SIGNUP_ENABLED==="true"} error={!session.ok && session.status !== 401 ? session.error : undefined} />;

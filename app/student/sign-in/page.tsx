@@ -48,7 +48,7 @@ function SignInForm() {
       }
       const response = await fetch("/api/student/account", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const account = await response.json();
-      if (!response.ok || !["/student", "/student/staff", "/student/admin", "/student/teacher", "/student/operator"].includes(account.destination)) throw new Error("access");
+      if (!response.ok || !["/student", "/student/enrollment", "/student/staff", "/student/admin", "/student/teacher", "/student/operator"].includes(account.destination)) throw new Error("access");
       window.location.assign(account.destination);
     } catch {
       setError(
@@ -74,8 +74,8 @@ function SignInForm() {
           <h1>{staffEntry ? t("Your staff workspace.", "Tu espacio de trabajo.") : t("A little space for you.", "Un pequeño espacio para ti.")}</h1>
           <p>
             {staffEntry ? t("Sign in with your approved staff account. Your assigned role determines what you can see.", "Inicia sesión con tu cuenta de personal autorizada. Tu rol determina lo que puedes ver.") : t(
-              "Sign in with the account from your student pilot invitation.",
-              "Inicia sesión con la cuenta de tu invitación al piloto estudiantil.",
+              "Sign in to your student account or check your school access request.",
+              "Inicia sesión en tu cuenta de estudiante o revisa tu solicitud de acceso.",
             )}
           </p>
         </div>
@@ -116,13 +116,14 @@ function SignInForm() {
             </button>
             <p>
               {staffEntry ? t("Staff access is assigned by the pilot operator. Signing in does not grant access to private student activity.", "El operador del piloto asigna el acceso al personal. Iniciar sesión no permite ver la actividad privada del alumnado.") : t(
-                "This pilot is invitation-only. Need help with your account? Ask your school or pilot coordinator.",
-                "Solo puedes entrar con una invitación. ¿Necesitas ayuda con tu cuenta? Consulta con tu escuela o con quien coordina el piloto.",
+                "A school access request must be approved before you can use your student workspace. Need help? Ask your pilot coordinator.",
+                "Tu solicitud escolar debe aprobarse antes de usar tu espacio. ¿Necesitas ayuda? Consulta con la coordinación del piloto.",
               )}
             </p>
           </form>
           <p><Link href="/student/account-setup">{t("Invited or forgot your password? Set up your password.", "¿Tienes invitación u olvidaste tu contraseña? Configura tu contraseña.")}</Link></p>
         </div>
+        {!staffEntry && <p><Link href="/student/sign-up">{t("New student? Create an account and request school access.", "¿Eres estudiante nuevo? Crea una cuenta y solicita acceso a tu escuela.")}</Link></p>}
         {staffEntry && <p><Link href="/student/staff">New staff member? Create an account and request your role.</Link></p>}
         <div className="student-privacy-links">
           <a

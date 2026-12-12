@@ -39,7 +39,7 @@ export async function getStudentSession() {
       ok: false as const,
       status: 403,
       error:
-        "This pilot is available only to approved students. Ask your school or pilot coordinator about your invitation.",
+        "This pilot is available only to approved students. Check your school access request or contact your pilot coordinator.",
     };
   return { ok: true as const, supabase, user, membership: membership! };
 }

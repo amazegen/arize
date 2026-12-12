@@ -5,7 +5,7 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users(id uuid primary key,email text);
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean not null default false);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $$;
@@ -294,5 +294,7 @@ reset role;
 \ir student-operations-mfa.sql
 \ir ../supabase/migrations/20261122163011_clarity_configuration_console.sql
 \ir clarity-database.sql
+\ir ../supabase/migrations/20261212030117_student_self_signup_approval.sql
+\ir student-signup-approval.sql
 rollback;
 \echo 'Student RLS integration assertions passed (transaction rolled back).'
