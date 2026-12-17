@@ -20,7 +20,7 @@ if (errors.length) {
     const expectedUrl = new URL('/api/billing/webhook', process.env.NEXT_PUBLIC_APP_URL).href
     let endpoint
     for await (const item of stripe.webhookEndpoints.list({ limit: 100 })) if (item.url === expectedUrl && item.livemode === live && item.status === 'enabled') endpoint = item
-    if (!endpoint || endpoint.api_version !== '2026-10-28.endive' || !BILLING_EVENTS.every(type => endpoint.enabled_events.includes('*') || endpoint.enabled_events.includes(type))) throw new Error('Webhook URL, event list or pinned API version does not match')
+    if (!endpoint || !['2026-10-28.endive', '2026-11-18.endive'].includes(endpoint.api_version) || !BILLING_EVENTS.every(type => endpoint.enabled_events.includes('*') || endpoint.enabled_events.includes(type))) throw new Error('Webhook URL, event list or pinned API version does not match')
     console.log('Read-only account, price, portal and webhook configuration checks passed.')
     console.log('This does not prove webhook-secret correctness, card checkout, payment recovery or production access. Run the sandbox acceptance checklist separately.')
   } catch (error) {
