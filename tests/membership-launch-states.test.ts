@@ -139,3 +139,13 @@ test('database plan limits in the membership migration match the TypeScript limi
   assert.equal(CORE_LIMITS.villageMedia, false)
   assert.match(sql, /\(message_type='text' and audio_url is null\) or \(select arize_billing_private\.has_plus\(\)\)/)
 })
+
+test('Core Friday reflection history uses the same Sunday-start week as goals', () => {
+  const sunday = "(date_trunc('week',now()+interval '1 day')-interval '1 day')::date"
+  const launch = read('supabase/migrations/20261106220254_mainline_membership_launch.sql')
+  const fix = read('supabase/migrations/20261216180000_align_core_friday_reflection_week.sql')
+  assert.ok(launch.includes(`week_of>=${sunday}`), 'goal window')
+  assert.match(fix, /drop policy if exists mainline_reflection_window on public\.friday_reflections;/)
+  assert.ok(fix.includes(`(select arize_billing_private.has_plus()) or week_of>=${sunday}`), 'reflection window')
+  assert.doesNotMatch(fix, /date_trunc\('week',now\(\)\)/)
+})

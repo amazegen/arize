@@ -48,7 +48,30 @@ The rest of the limits live in `lib/access/entitlements.ts`, which is the produc
 8. Repeat the lifecycle test in live configuration without completing a real
    charge, then enable production checkout and enforcement together.
 
-Never enable enforcement before the access-grant migration and verified webhook flow are live. If those dependencies fail after launch, turn enforcement off to restore full app access while the issue is investigated.
+Never enable enforcement before the access-grant migration and verified webhook flow are live. If those dependencies fail after launch, turn enforcement off to restore full app access while the issue is investigated, using the order below.
+
+## Turning enforcement on and off
+
+Enforcement has two switches, and they are not equal:
+
+- `BILLING_ENFORCEMENT_ENABLED` (Vercel) controls what the app shows.
+- The `membership_launch` row (`enabled`) controls what the database allows.
+  `arize_billing_private.has_plus()` reads only this row, not the Vercel setting.
+
+If the setting is `false` but the row is `true`, the app shows everyone Plus while
+the database still applies Core limits to anyone without a grant (older history
+hidden, a fourth goal rejected, non-Wins rooms and voice uploads blocked, Clarity
+capped at the Core quota). Never leave them in that state.
+
+- **Turning on:** deploy with the Production settings first while the row is still
+  `enabled=false` (everyone keeps Plus in the app and the database). Then set
+  the row to `enabled=true` last; the app and the database switch together.
+- **Turning off (incident):** set the row to `enabled=false` first. That restores
+  full access in the app and the database at once, with no deploy. Change the
+  Vercel setting afterwards in a normal reviewed release.
+
+Neither switch touches Stripe. Subscribers stay subscribed and their grants are
+kept; turning enforcement off only gives everyone Plus-level access in Arize.
 
 ## Verified on September 4, 2026
 

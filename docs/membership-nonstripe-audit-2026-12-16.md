@@ -21,22 +21,22 @@ Stripe is out of scope. Neither step can be finished from code alone: both need 
 | Clarity history | 3 conversations / unlimited | Not stated | "3 recent Clarity conversations" | `coach_history_allowed`: the 3 most recently updated | Match |
 | Village rooms | Wins Only / all | Not stated | "Wins Only Village room" / "All Village rooms" | `room_allowed` (rooms, memberships, messages, `join_village_room`, safety RPCs) | Match |
 | Village media | text only / voice and video | Not stated | "text chat" / "text, voice and video" | Message insert needs `text` with no `audio_url` unless Plus; `village-audio` storage insert/update needs Plus | Match |
-| Friday reflection history | 1 week / unlimited | Not stated | Not advertised (blocked by the marketing test) | RLS `mainline_reflection_window`: `week_of >= date_trunc('week', now())` (weeks start on **Monday**) | **Mismatch, currently unused.** See M2. |
+| Friday reflection history | 1 week / unlimited | Not stated | Not advertised (blocked by the marketing test) | RLS `mainline_reflection_window`: `week_of >= date_trunc('week', now())` (weeks start on **Monday**) | Mismatch, currently unused. **Fixed on this branch** by a new migration (not applied). See M2. |
 | Reports and exports | false / true | Not stated | Upgrade: "Reports and exports as they are released" | None | Feature does not exist. Nothing to enforce. |
 
 Prices (`MEMBERSHIP_PRICING`: $1.99 a month, $19.99 a year, 7-day new-member trial, 14-day early-member trial) match the agreed offer.
 
 ### Mismatches and risks
 
-- **M1, needs Jaivien (runbook decision; any code fix would need a migration). The kill switch is split.** `has_plus()` reads only `membership_launch.enabled`; it does not read `BILLING_ENFORCEMENT_ENABLED`. With the variable `false` and the row `true`, the app shows everyone Plus (`billing_disabled`), but the database still applies Core limits to anyone without a grant:
+- **M1, runbook updated on this branch. The kill switch is split.** `has_plus()` reads only `membership_launch.enabled`; it does not read `BILLING_ENFORCEMENT_ENABLED`. With the variable `false` and the row `true`, the app shows everyone Plus (`billing_disabled`), but the database still applies Core limits to anyone without a grant:
   - Reflect history older than 7 days and goals from earlier weeks are hidden.
   - A 4th active goal is rejected.
   - Non-Wins rooms are blocked.
   - Voice uploads fail.
   - The coach quota is capped at 5/20. The route sends 30/300, and the database keeps the smaller number.
 
-  So `docs/membership-rollout.md`'s instruction ("turn enforcement off to restore full app access") only works if the row is also set back to `enabled=false`. The row is the real instant off switch. See the checklist below.
-- **M2, needs Jaivien (migration).** The Friday reflection window starts weeks on Monday (`date_trunc('week', now())`), while goals start them on Sunday. No current app screen reads `friday_reflections` (the Friday Reflection page does not query it), so nothing breaks today. When the table is used, a Core member's reflection stored under a Sunday `week_of` would be hidden all week. Align the two before that feature ships.
+  `docs/membership-rollout.md` now spells out the order: the row is the real instant off switch, and it goes on last and off first. Neither switch touches Stripe.
+- **M2, fixed on this branch (migration written, not applied).** The Friday reflection window started weeks on Monday (`date_trunc('week', now())`), while goals start them on Sunday. No current screen reads `friday_reflections`, so nothing broke yet, but a Core member's reflection saved under a Sunday `week_of` would have been hidden all week. `supabase/migrations/20261216180000_align_core_friday_reflection_week.sql` replaces only that policy with the same Sunday-start window as goals. `tests/friday-reflection-window.sql` fails without it and passes with it on a disposable local Postgres; `tests/billing-database.sql` still passes. Jaivien applies it to production in the normal migration process.
 - **M3, fixed on this branch.** The upgrade page typed out the Core and Plus numbers by hand. They matched, but could drift. The lists now live in `lib/access/plan-features.ts`, built from `CORE_LIMITS` and `PLUS_LIMITS`, and a test checks them.
 - **Note.** `goalHistoryWeeks`, `fridayReflectionHistoryWeeks` and `reportsAndExports` are not read by any code in `app/`, `lib/` or `components/`. Only the database enforces the first two, with their own hard-coded windows.
 
@@ -115,5 +115,5 @@ The state logic now lives in `lib/billing/checkout-state.ts` (`marketingPaidChec
 
 ## 5. Still open
 
-- **A:** set the Production variables and the `membership_launch` row (checklist above), make the runbook decision on M1, and plan a migration for M2. All of these need Jaivien or production access.
+- **A:** set the Production variables and the `membership_launch` row (checklist above), and apply the M2 migration to production. All of these need Jaivien or production access.
 - **B:** the Stripe launch decision and live resources (product, prices, portal, webhook), the tax decision, legal approval, then a Production build with both checkout flags on. Out of scope here.
