@@ -59,7 +59,7 @@ export function WelcomeModal() {
   return (
     <div className="adult-welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="adult-welcome-title" style={{
       position: 'fixed', inset: 0, zIndex: 1000,
-      background: 'rgba(10,20,9,0.92)', backdropFilter: 'blur(8px)',
+      background: 'rgba(14,28,18,0.45)', backdropFilter: 'blur(8px)',
       display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       padding: '0',
     }}>

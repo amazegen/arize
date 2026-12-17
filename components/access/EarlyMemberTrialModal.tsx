@@ -33,7 +33,7 @@ export function EarlyMemberTrialModal() {
   })
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(10,20,9,0.9)', display: 'grid', placeItems: 'center', padding: "20px" }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(14,28,18,0.45)', display: 'grid', placeItems: 'center', padding: "20px" }}>
       <div role="dialog" aria-modal="true" aria-labelledby="early-trial-title" style={{ width: '100%', maxWidth: '420px', background: "var(--green-soft)", border: "1px solid var(--yellow)", borderRadius: '22px', padding: '26px', position: 'relative' }}>
         <button onClick={dismiss} aria-label="Close" style={{ position: 'absolute', top: '14px', right: '14px', background: 'transparent', border: 0, color: "var(--muted)", cursor: 'pointer', padding: '6px' }}>
           <X size={20} />

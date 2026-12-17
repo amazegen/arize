@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
-.account-deletion { margin: 36px 0 12px; padding: clamp(18px, 4vw, 28px); border: 1px solid #945647; border-radius: 18px; color: #f5f0e8; background: #16251a; }
+.account-deletion { margin: 36px 0 12px; padding: clamp(18px, 4vw, 28px); border: 1px solid #dbb4a7; border-radius: 18px; color: #0e1c12; background: #ffffff; }
 .account-deletion h2 { font-size: 1.35rem; margin: 0 0 12px; }
-.account-deletion p { font-size: .9rem; line-height: 1.6; margin: 12px 0; color: #d3cbbd; }
+.account-deletion p { font-size: .9rem; line-height: 1.6; margin: 12px 0; color: #55645a; }
 .account-deletion label { display: block; margin: 16px 0 8px; font-size: .9rem; }
-.account-deletion input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; background: #0e1c12; border: 1px solid #9b9787; border-radius: 10px; padding: 12px; color: #fff; font-size: 16px; }
+.account-deletion input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; background: #ffffff; border: 1px solid #e6e1d6; border-radius: 10px; padding: 12px; color: #0e1c12; font-size: 16px; }
 .account-deletion .deletion-ack { display: flex; gap: 10px; align-items: flex-start; }
 .deletion-ack input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px; }
 .account-deletion button { min-height: 44px; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #d8826d; background: #833d30; color: white; font: inherit; margin-top: 14px; cursor: pointer; }
 .account-deletion button:disabled { opacity: .55; cursor: not-allowed; }
-.account-deletion .deletion-signout { background: transparent; border-color: #817d6f; }
+.account-deletion .deletion-signout { background: transparent; border-color: #e6e1d6; color: #2b7449; }
 .deletion-pending { padding: 20px; }
-.billing-notice { margin: 12px; padding: 14px; border-radius: 12px; border: 1px solid #a48a37; background: #292a18; color: #f2e5bc; font-size: .9rem; }
-.billing-secondary { min-height: 44px; width: 100%; margin-top: 10px; background: transparent; border: 1px solid #77765e; border-radius: 10px; color: #e4d9b1; font: inherit; cursor: pointer; }
-.billing-fineprint { font-size: .85rem; color: #c4bcaa; line-height: 1.6; margin-top: 14px; }
-.settings-page input:focus-visible, .account-deletion input:focus-visible, .account-deletion button:focus-visible, .billing-secondary:focus-visible { outline: 3px solid #e8ca63; outline-offset: 3px; }
+.billing-notice { margin: 12px; padding: 14px; border-radius: 12px; border: 1px solid #ffc93c; background: #fff4d6; color: #0e1c12; font-size: .9rem; }
+.billing-secondary { min-height: 44px; width: 100%; margin-top: 10px; background: transparent; border: 1px solid #e6e1d6; border-radius: 10px; color: #2b7449; font: inherit; cursor: pointer; }
+.billing-fineprint { font-size: .85rem; color: #55645a; line-height: 1.6; margin-top: 14px; }
+.settings-page input:focus-visible, .account-deletion input:focus-visible, .account-deletion button:focus-visible, .billing-secondary:focus-visible { outline: 3px solid #175c9b; outline-offset: 3px; }
 @media (max-width: 420px) { .settings-page { padding: 18px 14px !important; } .account-deletion { padding: 16px; } }
 
 :root {
-  --background: #0a1409;
-  --foreground: #f5f0e8;
+  /* Same cream and ink as .adult-theme, so nothing outside it falls back to the old dark green. */
+  --background: #fffbf3;
+  --foreground: #0e1c12;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -29,12 +31,6 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
@@ -45,41 +41,9 @@ body {
   margin: 0;
 }
 
-.app-container {
-  width: 100%;
-  max-width: 760px;
-  min-height: 100dvh;
-  margin: 0 auto;
-  background: #0e1c12;
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.28);
-}
 
-.app-header {
-  height: 58px;
-  padding: 0 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(14, 28, 18, 0.96);
-}
 
-.app-logo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: #f5f0e8;
-  text-decoration: none;
-  font-family: var(--font-playfair);
-  font-size: 21px;
-  font-weight: 500;
-}
 
-.app-header-byline {
-  color: #bdb5a0;
-  font-size: 13px;
-  letter-spacing: 0.05em;
-}
 
 @keyframes billing-spin {
   to { transform: rotate(360deg); }
@@ -93,22 +57,3 @@ body {
   .billing-spinner { animation: none; }
 }
 
-/* The first version used 9–13px text throughout. Raise those small inline
-   sizes consistently while retaining the existing component hierarchy. */
-.app-container [style*="font-size: 9px"] { font-size: 12px !important; }
-.app-container [style*="font-size: 10px"] { font-size: 13px !important; }
-.app-container [style*="font-size: 11px"] { font-size: 14px !important; }
-.app-container [style*="font-size: 12px"] { font-size: 15px !important; }
-.app-container [style*="font-size: 13px"] { font-size: 16px !important; }
-
-@media (max-width: 520px) {
-  .app-header {
-    padding: 0 18px;
-  }
-
-  .app-container [style*="font-size: 9px"] { font-size: 11px !important; }
-  .app-container [style*="font-size: 10px"] { font-size: 12px !important; }
-  .app-container [style*="font-size: 11px"] { font-size: 13px !important; }
-  .app-container [style*="font-size: 12px"] { font-size: 14px !important; }
-  .app-container [style*="font-size: 13px"] { font-size: 15px !important; }
-}
