@@ -2,28 +2,23 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, CalendarDays, LockKeyhole } from 'lucide-react'
+import { ChevronLeft, LockKeyhole } from 'lucide-react'
 import { useAccess } from '@/components/access/AccessProvider'
 import { hasCoreRestrictions } from '@/lib/access/entitlements'
 import { createClient } from '@/lib/supabase/client'
+import { MOOD_BY_ID, nearestEnergyStop } from '@/lib/reflect'
 import type { CheckIn } from '@/lib/types'
 
-const MOOD_LABELS: Record<string, string> = {
-  tense: 'Tense',
-  meh: 'Meh',
-  steady: 'Steady',
-  grounded: 'Grounded',
-  thriving: 'Thriving',
+function formatWhen(iso: string) {
+  const date = new Date(iso)
+  const today = new Date()
+  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (date.toDateString() === today.toDateString()) return `Today · ${time}`
+  const sameYear = date.getFullYear() === today.getFullYear()
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
-const MOOD_EMOJIS: Record<string, string> = {
-  tense: '😤',
-  meh: '😐',
-  steady: '🌿',
-  grounded: '✨',
-  thriving: '🌟',
-}
-
+// Figma 2.5 Your reflections and 2.5b No reflections yet.
 export default function ReflectHistoryPage() {
   const supabase = createClient()
   const access = useAccess()
@@ -60,59 +55,46 @@ export default function ReflectHistoryPage() {
   }, [access.limits.reflectHistoryDays, supabase])
 
   return (
-    <div style={{ background: '#0E1C12', minHeight: '100%', padding: '18px 24px 28px' }}>
-      <Link href="/reset" style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: '#BDB5A0', textDecoration: 'none', fontSize: '13px', marginBottom: '18px' }}>
-        <ArrowLeft size={17} /> Back to Reflect
-      </Link>
-      <p style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#C9A227', marginBottom: '7px' }}>Reflect history</p>
-      <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '26px', color: '#F5F0E8', fontWeight: 500, marginBottom: '6px' }}>Your check-in journey</h1>
-      <p style={{ fontSize: '13px', color: '#BDB5A0', lineHeight: 1.5, marginBottom: '18px' }}>
-        Revisit how you felt, what you carried, and what you learned.
-      </p>
+    <div className="adult-reflect">
+      <div className="adult-reflect-top">
+        <Link href="/reset" className="adult-reflect-back"><span><ChevronLeft size={20} aria-hidden="true" /></span>Back</Link>
+      </div>
+      <div className="adult-reflect-heading">
+        <h1>Reflections</h1>
+        <p>Your past check-ins.</p>
+      </div>
 
       {isCore && (
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '12px 14px', marginBottom: '16px', background: 'rgba(201,162,39,0.08)', border: '1px solid rgba(201,162,39,0.18)', borderRadius: '12px' }}>
-          <LockKeyhole size={17} color="#F2D98A" style={{ flexShrink: 0, marginTop: '2px' }} />
-          <p style={{ color: '#BDB5A0', fontSize: '12px', lineHeight: 1.5 }}>
-            Core includes the last {access.limits.reflectHistoryDays} days. <Link href="/upgrade" style={{ color: '#F2D98A', fontWeight: 600 }}>See Plus</Link> for your full history.
-          </p>
+        <div className="adult-reflect-notice">
+          <LockKeyhole size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 3 }} />
+          <p>Core includes the last {access.limits.reflectHistoryDays} days. <Link href="/upgrade" style={{ fontWeight: 800 }}>See Plus</Link> for your full history.</p>
         </div>
       )}
 
       {loading ? (
-        <p style={{ color: '#BDB5A0', fontSize: '13px', padding: '36px 0', textAlign: 'center' }}>Loading your history…</p>
+        <div className="adult-reflect-list" aria-busy="true" aria-label="Loading your reflections">
+          {[0, 1, 2].map(i => <div key={i} className="adult-skeleton" style={{ minHeight: 96 }} />)}
+        </div>
       ) : checkIns.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '36px 20px', background: '#1A2E1E', border: '1px dashed rgba(255,255,255,0.1)', borderRadius: '16px' }}>
-          <CalendarDays size={25} color="#6B9E7A" style={{ marginBottom: '10px' }} />
-          <p style={{ color: '#F5F0E8', fontSize: '14px', marginBottom: '6px' }}>No check-ins in this view yet</p>
-          <Link href="/reset" style={{ color: '#F2D98A', fontSize: '12px' }}>Complete a Reflect check-in</Link>
+        <div className="adult-reflect-empty">
+          <h2>Nothing here yet.</h2>
+          <p>Your check-ins will show up here.</p>
+          <Link href="/reset" className="adult-primary">Start check-in</Link>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div className="adult-reflect-list">
           {checkIns.map(checkIn => (
-            <article key={checkIn.id} style={{ padding: '15px', borderRadius: '14px', background: '#1A2E1E', border: '1px solid rgba(255,255,255,0.06)' }}>
-              <div style={{ display: 'flex', gap: '11px', alignItems: 'flex-start' }}>
-                <div style={{ width: '38px', height: '38px', display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: '12px', background: 'rgba(74,124,89,0.16)', fontSize: '18px' }}>
-                  {MOOD_EMOJIS[checkIn.mood] ?? '🌿'}
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginBottom: '4px' }}>
-                    <p style={{ color: '#F5F0E8', fontSize: '14px', fontWeight: 600 }}>{MOOD_LABELS[checkIn.mood] ?? checkIn.mood}</p>
-                    <time style={{ color: '#BDB5A0', fontSize: '10px', whiteSpace: 'nowrap' }}>
-                      {new Date(checkIn.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </time>
-                  </div>
-                  <p style={{ color: '#A8C4AF', fontSize: '11px', marginBottom: checkIn.emotion_tags?.length || checkIn.journal_text ? '8px' : 0 }}>
-                    Energy {checkIn.energy}/10 · {checkIn.time_of_day ?? 'check-in'}
-                  </p>
-                  {checkIn.emotion_tags?.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: checkIn.journal_text ? '9px' : 0 }}>
-                      {checkIn.emotion_tags.map(tag => <span key={tag} style={{ color: '#BDB5A0', fontSize: '10px', padding: '3px 7px', borderRadius: '100px', background: 'rgba(255,255,255,0.05)' }}>{tag}</span>)}
-                    </div>
-                  )}
-                  {checkIn.journal_text && <p style={{ color: '#D8D0C1', fontSize: '12px', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{checkIn.journal_text}</p>}
-                </div>
+            <article key={checkIn.id} className="adult-reflect-entry">
+              <header>
+                <time dateTime={checkIn.created_at}>{formatWhen(checkIn.created_at)}</time>
+                {checkIn.time_of_day && <span style={{ textTransform: 'capitalize' }}>{checkIn.time_of_day}</span>}
+              </header>
+              <div className="adult-reflect-recap">
+                <span className="adult-reflect-pill adult-reflect-pill-mood">{MOOD_BY_ID[checkIn.mood]?.label ?? checkIn.mood}</span>
+                <span className="adult-reflect-pill adult-reflect-pill-energy">Energy · {nearestEnergyStop(checkIn.energy).label}</span>
+                {checkIn.emotion_tags?.map(tag => <span key={tag} className="adult-reflect-pill adult-reflect-pill-tag">{tag}</span>)}
               </div>
+              {checkIn.journal_text && <p>{checkIn.journal_text}</p>}
             </article>
           ))}
         </div>

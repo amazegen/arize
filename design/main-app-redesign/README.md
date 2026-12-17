@@ -31,6 +31,6 @@ The Home component note at `34:539` describes a **lion concept**, with final art
 
 Several reference frames contain Student wording. Layout and visual hierarchy are reused, not school/grade fields, counselor routing, placeholder prices, “unlimited” AI claims or unimplemented preferences. Adult profile fields, Village rooms, goals/calendar, saved Clarity chats, consent and real configured membership limits remain intact. The Home support shortcut goes to the adult Village, not a Student counselor workflow.
 
-Reflect and the Friday Reflection stub are held at the user’s request. Their source files are unchanged; the shared navigation shell surrounds them. Marketing and Founder screens belong to later phases.
+Reflect (`/reset`, `/reset/complete`, `/reset/history`) was rebuilt on 2026-12-17 from FINAL COPIES 2.1–2.5 and the 2.1 desktop frame: a three-step Feel → Energy → Note flow, Saved screen and Reflections list. It still stores the existing five moods, 0–10 energy (five stops: 2, 4, 6, 8, 10), emotion tags, note and time of day, so Pattern Map and streaks are unchanged. The Friday Reflection stub uses the same light styling. Marketing and Founder screens belong to later phases.
 
 See `docs/phase-4-adult-redesign.md` for the screen inventory, verification and remaining dependencies.

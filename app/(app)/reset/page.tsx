@@ -2,18 +2,12 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
-import { History } from 'lucide-react'
+import { ChevronLeft, History } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { MoodType, TimeOfDay } from '@/lib/types'
-
-const moods: { id: MoodType; emoji: string; label: string; score: number; bg: string }[] = [
-  { id: 'tense', emoji: '😤', label: 'Tense', score: 1, bg: 'rgba(196,97,74,0.2)' },
-  { id: 'meh', emoji: '😐', label: 'Meh', score: 2, bg: 'rgba(201,162,39,0.2)' },
-  { id: 'steady', emoji: '🌿', label: 'Steady', score: 3, bg: 'rgba(107,158,122,0.25)' },
-  { id: 'grounded', emoji: '✨', label: 'Grounded', score: 4, bg: 'rgba(74,124,89,0.3)' },
-  { id: 'thriving', emoji: '🌟', label: 'Thriving', score: 5, bg: 'rgba(123,173,196,0.2)' },
-]
+import { ENERGY_STOPS, MOODS, nearestEnergyStop } from '@/lib/reflect'
 
 const EMOTION_TAGS = [
   'Overwhelmed', 'Focused', 'Undervalued', 'Motivated', 'Anxious',
@@ -21,41 +15,45 @@ const EMOTION_TAGS = [
   'Frustrated', 'Energized', 'Disconnected', 'Proud', 'Drained',
 ]
 
-const TIME_CONFIG: Record<TimeOfDay, { label: string; heading: string; prompts: string[]; cta: string }> = {
+const NOTE_LIMIT = 1000
+
+const TIME_CONFIG: Record<TimeOfDay, { label: string; prompts: string[] }> = {
   morning: {
-    label: 'Morning Reset',
-    heading: '"Where are you landing this morning?"',
+    label: 'Morning check-in',
     prompts: [
-      "What would make today feel like a win, even a small one?",
-      "What are you carrying into this day that you'd like to set down?",
-      "Where do you most need to protect your energy today?",
-      "What would it mean to show up fully for yourself today?",
+      'What would make today feel like a win, even a small one?',
+      'What are you carrying into this day that you’d like to set down?',
+      'Where do you most need to protect your energy today?',
+      'What would it mean to show up fully for yourself today?',
     ],
-    cta: 'Complete Reset → Start My Day',
   },
   midday: {
-    label: 'Midday Check-In',
-    heading: '"How\'s the day going so far?"',
+    label: 'Midday check-in',
     prompts: [
-      "What's been your biggest win this morning?",
-      "What do you need to let go of for the rest of the day?",
-      "Is there something you've been avoiding that needs your attention?",
-      "What would make this afternoon feel intentional?",
+      'What’s been your biggest win so far today?',
+      'What do you need to let go of for the rest of the day?',
+      'Is there something you’ve been avoiding that needs your attention?',
+      'What would make this afternoon feel intentional?',
     ],
-    cta: 'Log Midday Check-In',
   },
   evening: {
-    label: 'Evening Wind Down',
-    heading: '"How are you closing out today?"',
+    label: 'Evening check-in',
     prompts: [
-      "What are you most proud of today?",
-      "What would you do differently tomorrow?",
-      "What's one thing you're grateful for from today?",
-      "How are you feeling as you step away from work?",
+      'What are you most proud of today?',
+      'What would you do differently tomorrow?',
+      'What’s one thing you’re grateful for from today?',
+      'How are you feeling as you step away from the day?',
     ],
-    cta: 'Close Out My Day',
   },
 }
+
+const TIMES: { id: TimeOfDay; label: string }[] = [
+  { id: 'morning', label: 'Morning' },
+  { id: 'midday', label: 'Midday' },
+  { id: 'evening', label: 'Evening' },
+]
+
+type Step = 1 | 2 | 3
 
 export default function DailyResetPage() {
   const router = useRouter()
@@ -64,9 +62,10 @@ export default function DailyResetPage() {
   const hour = new Date().getHours()
   const defaultTime: TimeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'midday' : 'evening'
 
+  const [step, setStep] = useState<Step>(1)
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(defaultTime)
   const [selectedMood, setSelectedMood] = useState<MoodType | null>(null)
-  const [energy, setEnergy] = useState(5)
+  const [energy, setEnergy] = useState<number | null>(null)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [journalText, setJournalText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -74,32 +73,44 @@ export default function DailyResetPage() {
 
   const config = TIME_CONFIG[timeOfDay]
   const todayPrompt = config.prompts[new Date().getDay() % config.prompts.length]
-  const energyLabel = energy <= 2 ? 'Drained' : energy <= 4 ? 'Low' : energy <= 6 ? 'Moderate' : energy <= 8 ? 'Good' : 'Energized'
+  const mood = MOODS.find(m => m.id === selectedMood)
+  const energyStop = energy === null ? null : nearestEnergyStop(energy)
+  const energyIndex = energyStop ? ENERGY_STOPS.indexOf(energyStop) : -1
 
   function toggleTag(tag: string) {
     setSelectedTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag])
   }
 
-  async function handleSubmit() {
+  function goBack() {
+    setError('')
+    if (step === 1) router.push('/home')
+    else setStep((step - 1) as Step)
+  }
+
+  async function save(includeNote: boolean) {
+    if (!selectedMood || energy === null || saving) return
     setError('')
     setSaving(true)
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/sign-in'); return }
 
-    const moodScore = moods.find(m => m.id === selectedMood)?.score ?? 3
-
+    const note = includeNote ? journalText.trim() : ''
     const { error: insertError } = await supabase.from('check_ins').insert({
       user_id: user.id,
-      mood: selectedMood ?? 'steady',
-      mood_score: moodScore,
+      mood: selectedMood,
+      mood_score: mood?.score ?? 3,
       energy,
       emotion_tags: selectedTags,
-      journal_text: journalText || null,
+      journal_text: note || null,
       time_of_day: timeOfDay,
     })
 
-    if (insertError) { setError('Something went wrong. Please try again.'); setSaving(false); return }
+    if (insertError) {
+      setError('Couldn’t save. Your answers are still here.')
+      setSaving(false)
+      return
+    }
 
     if (timeOfDay === 'morning') {
       const today = new Date().toISOString().split('T')[0]
@@ -116,162 +127,114 @@ export default function DailyResetPage() {
   }
 
   return (
-    <div style={{ background: '#0E1C12', minHeight: '100%', paddingBottom: '16px' }}>
-
-      {/* Time of day selector */}
-      <div style={{ padding: '16px 24px 0' }}>
-        <div style={{ display: 'flex', gap: '6px', background: 'rgba(255,255,255,0.04)', borderRadius: '12px', padding: '4px' }}>
-          {(['morning', 'midday', 'evening'] as TimeOfDay[]).map(t => (
-            <button
-              key={t}
-              onClick={() => { setTimeOfDay(t); setSelectedMood(null); setSelectedTags([]); setJournalText('') }}
-              style={{
-                flex: 1, padding: '8px 4px', borderRadius: '9px', border: 'none',
-                background: timeOfDay === t ? '#1A2E1E' : 'transparent',
-                color: timeOfDay === t ? '#F5F0E8' : '#BDB5A0',
-                fontSize: '11px', fontWeight: timeOfDay === t ? 600 : 400,
-                cursor: 'pointer', fontFamily: 'var(--font-dm-sans)',
-                boxShadow: timeOfDay === t ? '0 1px 3px rgba(0,0,0,0.3)' : 'none',
-                transition: 'all 0.2s',
-              }}
-            >
-              {t === 'morning' ? '🌅 Morning' : t === 'midday' ? '☀️ Midday' : '🌙 Evening'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Header */}
-      <div style={{ padding: '16px 24px 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-          <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#C9A227' }}>
-            {config.label}
-          </p>
-          <Link href="/reset/history" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#A8C4AF', fontSize: '11px', textDecoration: 'none' }}>
-            <History size={14} /> History
-          </Link>
-        </div>
-        <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', color: '#F5F0E8', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.3, marginBottom: '6px' }}>
-          {config.heading}
-        </h2>
-        <p style={{ fontSize: '13px', color: '#BDB5A0', lineHeight: 1.5 }}>
-          This is your space. No wrong answers here.
-        </p>
-      </div>
-
-      {/* Mood */}
-      <div style={{ margin: '20px 24px 0' }}>
-        <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#C9A227', marginBottom: '14px' }}>
-          Current Mood
-        </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' }}>
-          {moods.map(mood => (
-            <button key={mood.id} onClick={() => setSelectedMood(mood.id)}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-              <div style={{
-                width: '52px', height: '52px', borderRadius: '50%',
-                background: mood.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px',
-                border: selectedMood === mood.id ? '2px solid #C9A227' : '2px solid transparent',
-                transition: 'all 0.2s', transform: selectedMood === mood.id ? 'scale(1.08)' : 'scale(1)',
-              }}>{mood.emoji}</div>
-              <span style={{ fontSize: '9px', letterSpacing: '0.03em', color: selectedMood === mood.id ? '#C9A227' : '#BDB5A0' }}>
-                {mood.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Energy */}
-      <div style={{ margin: '24px 24px 0' }}>
-        <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#C9A227', marginBottom: '14px' }}>
-          Energy Level
-        </p>
-        <div style={{ position: 'relative', marginBottom: '16px' }}>
-          <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '100px', height: '8px', overflow: 'hidden' }}>
-            <div style={{ height: '100%', borderRadius: '100px', background: 'linear-gradient(90deg, #4A7C59, #C9A227)', width: `${energy * 10}%`, transition: 'width 0.15s' }} />
+    <div className="adult-reflect">
+      <div className="adult-reflect-top">
+        <button type="button" className="adult-reflect-back" onClick={goBack}>
+          <span><ChevronLeft size={20} aria-hidden="true" /></span>Back
+        </button>
+        <div className="adult-reflect-progress">
+          <div className="adult-reflect-progress-bars" aria-hidden="true">
+            {[1, 2, 3].map(n => <span key={n} data-done={n <= step} />)}
           </div>
-          {/* Thumb indicator */}
-          <div style={{
-            position: 'absolute', top: '50%', transform: 'translateY(-50%)',
-            left: `calc(${energy * 10}% - 12px)`,
-            width: '24px', height: '24px', borderRadius: '50%',
-            background: '#C9A227', border: '3px solid #0E1C12',
-            pointerEvents: 'none', transition: 'left 0.1s',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
-          }} />
-          <input
-            type="range" min={0} max={10} value={energy}
-            onChange={e => setEnergy(Number(e.target.value))}
-            style={{ position: 'absolute', top: '-8px', left: 0, width: '100%', opacity: 0, height: '24px', cursor: 'pointer' }}
-          />
+          <small>Step {step} of 3</small>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#BDB5A0' }}>
-          <span>Drained</span>
-          <span style={{ color: '#F2D98A' }}>{energyLabel} · {energy}/10</span>
-          <span>Energized</span>
-        </div>
-        <p style={{ fontSize: '10px', color: 'rgba(189,181,160,0.4)', textAlign: 'center', marginTop: '6px', letterSpacing: '0.04em' }}>
-          ← drag to adjust →
-        </p>
+        <Link href="/reset/history" className="adult-reflect-history-link"><History size={18} aria-hidden="true" /> Reflections</Link>
       </div>
 
-      {/* Emotion tags */}
-      <div style={{ margin: '20px 24px 0' }}>
-        <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#C9A227', marginBottom: '12px' }}>
-          What&apos;s present for you?
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {EMOTION_TAGS.map(tag => (
-            <button key={tag} onClick={() => toggleTag(tag)}
-              style={{
-                fontSize: '12px', padding: '7px 14px', borderRadius: '100px', border: '1px solid',
-                borderColor: selectedTags.includes(tag) ? '#4A7C59' : 'rgba(255,255,255,0.07)',
-                background: selectedTags.includes(tag) ? 'rgba(74,124,89,0.25)' : '#1A2E1E',
-                color: selectedTags.includes(tag) ? '#A8C4AF' : '#BDB5A0',
-                cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'var(--font-dm-sans)',
-              }}>{tag}</button>
-          ))}
-        </div>
-      </div>
+      {step === 1 && (
+        <section aria-labelledby="reflect-feel">
+          <div className="adult-reflect-time" role="group" aria-label="Time of day">
+            {TIMES.map(t => (
+              <button key={t.id} type="button" aria-pressed={timeOfDay === t.id} onClick={() => setTimeOfDay(t.id)}>{t.label}</button>
+            ))}
+          </div>
+          <div className="adult-reflect-heading">
+            <p className="adult-eyebrow" style={{ marginTop: 0 }}>{config.label}</p>
+            <h1 id="reflect-feel">Feel</h1>
+            <p>How are you feeling right now?</p>
+          </div>
+          <div className="adult-reflect-grid" data-count={MOODS.length}>
+            {MOODS.map(m => (
+              <button key={m.id} type="button" className="adult-reflect-option" aria-pressed={selectedMood === m.id} onClick={() => setSelectedMood(m.id)}>
+                <span className="adult-reflect-option-emoji" aria-hidden="true">{m.emoji}</span>
+                {m.label}
+              </button>
+            ))}
+          </div>
 
-      {/* Journal */}
-      <div style={{ margin: '20px 24px 0' }}>
-        <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#C9A227', marginBottom: '12px' }}>
-          Optional Reflection
-        </p>
-        <p style={{ fontSize: '13px', color: '#BDB5A0', fontStyle: 'italic', marginBottom: '10px', lineHeight: 1.5 }}>
-          &ldquo;{todayPrompt}&rdquo;
-        </p>
-        <textarea
-          value={journalText}
-          onChange={e => setJournalText(e.target.value)}
-          placeholder="Write freely here…"
-          rows={4}
-          style={{
-            width: '100%', background: '#1A2E1E', border: '1px solid rgba(255,255,255,0.07)',
-            borderRadius: '12px', padding: '14px', fontSize: '13px', color: '#F5F0E8',
-            lineHeight: 1.5, outline: 'none', fontFamily: 'var(--font-dm-sans)', boxSizing: 'border-box',
-          }}
-        />
-      </div>
+          <p className="adult-reflect-section-label">What else is present?<small>Optional · pick any</small></p>
+          <div className="adult-reflect-chips">
+            {EMOTION_TAGS.map(tag => (
+              <button key={tag} type="button" className="adult-reflect-chip" aria-pressed={selectedTags.includes(tag)} onClick={() => toggleTag(tag)}>{tag}</button>
+            ))}
+          </div>
 
-      {error && (
-        <div style={{ margin: '12px 24px 0' }}>
-          <p style={{ fontSize: '13px', color: '#C4614A', padding: '10px 14px', background: 'rgba(196,97,74,0.1)', borderRadius: '8px' }}>{error}</p>
-        </div>
+          <div className="adult-reflect-actions">
+            <button type="button" className="adult-primary" disabled={!selectedMood} onClick={() => setStep(2)}>Continue</button>
+          </div>
+        </section>
       )}
 
-      <div style={{ margin: '20px 24px 0' }}>
-        <button onClick={handleSubmit} disabled={saving}
-          style={{
-            width: '100%', background: '#C9A227', color: '#0E1C12', border: 'none', borderRadius: '12px', padding: '16px',
-            fontSize: '14px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer',
-            letterSpacing: '0.03em', fontFamily: 'var(--font-dm-sans)', opacity: saving ? 0.7 : 1,
-          }}>
-          {saving ? 'Saving…' : config.cta}
-        </button>
-      </div>
+      {step === 2 && (
+        <section aria-labelledby="reflect-energy">
+          <div className="adult-reflect-heading">
+            <h1 id="reflect-energy">Energy</h1>
+            <p>Pick the one that matches your energy.</p>
+          </div>
+          <div className="adult-reflect-energy">
+            <div className="adult-reflect-energy-sun" aria-hidden="true">
+              <Image src="/design/arize/sun-ring-outer.svg" width={112} height={112} alt="" style={{ transform: `scale(${0.7 + Math.max(energyIndex, 0) * 0.075})` }} />
+              <Image src="/design/arize/sun-ring-middle.svg" width={84} height={84} alt="" />
+              <Image src="/design/arize/sun-ring-inner.svg" width={56} height={56} alt="" />
+            </div>
+            <div className="adult-reflect-energy-value" aria-live="polite">
+              <strong>{energyStop?.label ?? 'Choose one'}</strong>
+              <span>{energyStop?.line ?? 'There’s no wrong answer.'}</span>
+            </div>
+            <div className="adult-reflect-scale" role="radiogroup" aria-label="Energy" style={{ '--fill': energyIndex > 0 ? energyIndex / 4 : 0 } as React.CSSProperties}>
+              {ENERGY_STOPS.map(stop => (
+                <button key={stop.label} type="button" role="radio" aria-checked={energyStop === stop} className="adult-reflect-stop" onClick={() => setEnergy(stop.value)}>
+                  <i style={{ '--dot': stop.color } as React.CSSProperties} />
+                  {stop.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="adult-reflect-actions">
+            <button type="button" className="adult-primary" disabled={energy === null} onClick={() => setStep(3)}>Continue</button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section aria-labelledby="reflect-note">
+          <div className="adult-reflect-heading">
+            <h1 id="reflect-note">Note</h1>
+            <p>Want to add a few words? Optional.</p>
+          </div>
+          <div className="adult-reflect-recap">
+            {mood && <span className="adult-reflect-pill adult-reflect-pill-mood">{mood.label}</span>}
+            {energyStop && <span className="adult-reflect-pill adult-reflect-pill-energy">{energyStop.label}</span>}
+            {selectedTags.map(tag => <span key={tag} className="adult-reflect-pill adult-reflect-pill-tag">{tag}</span>)}
+          </div>
+          <p className="adult-reflect-prompt">“{todayPrompt}”</p>
+          <div className="adult-reflect-note">
+            <label className="sr-only" htmlFor="adult-reflect-note-text">Your note</label>
+            <textarea id="reflect-note-text" value={journalText} maxLength={NOTE_LIMIT} onChange={e => setJournalText(e.target.value)} placeholder="Write freely here…" />
+            <small aria-hidden="true">{journalText.length} / {NOTE_LIMIT}</small>
+          </div>
+          <p className="adult-reflect-private">Only you can see this.</p>
+
+          {error && <p className="adult-reflect-error" role="alert">{error}</p>}
+
+          <div className="adult-reflect-actions">
+            <button type="button" className="adult-primary" disabled={saving} onClick={() => save(true)}>
+              {saving ? 'Saving…' : error ? 'Try again' : 'Save check-in'}
+            </button>
+            <button type="button" className="adult-reflect-link" disabled={saving} onClick={() => save(false)}>Skip note</button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
