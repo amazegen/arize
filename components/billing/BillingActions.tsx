@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { ArrowUpRight, CreditCard, LoaderCircle, LockKeyhole } from 'lucide-react'
 import { useAccess } from '@/components/access/AccessProvider'
 import { validBillingUrl, type BillingPeriod } from '@/lib/billing/policy'
+import { billingActionsView } from '@/lib/billing/checkout-state'
 
 type PendingAction = BillingPeriod | 'portal' | null
 
@@ -13,8 +14,9 @@ export function BillingActions() {
   const [message, setMessage] = useState<string | null>(null)
   const keys = useRef<Partial<Record<BillingPeriod, string>>>({})
   const busy = useRef(false)
-  const checkoutEnabled = process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED === 'true'
-  const hasSubscription = access.source === 'checkout_trial' || access.source === 'subscription'
+  // Keep the literal NEXT_PUBLIC_ read so Next inlines it into the client bundle.
+  const view = billingActionsView(process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED === 'true', access)
+  const hasSubscription = view === 'manage'
 
   async function openBilling(path: 'checkout' | 'portal', period?: BillingPeriod) {
     if (busy.current) return
@@ -42,7 +44,7 @@ export function BillingActions() {
     }
   }
 
-  if (!checkoutEnabled && !hasSubscription) {
+  if (view === 'setup_in_progress') {
     return (
       <div><button disabled style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', border: 0, borderRadius: '12px', padding: '13px', marginTop: '20px', background: "var(--yellow-soft)", color: 'var(--muted)', fontFamily: "var(--font-adult)", fontWeight: 700, cursor: 'not-allowed' }}>
         <LockKeyhole size={15} /> Secure checkout setup in progress

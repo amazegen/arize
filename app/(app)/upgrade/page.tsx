@@ -5,25 +5,7 @@ import { ArrowLeft, Check, Sparkles } from 'lucide-react'
 import { useAccess } from '@/components/access/AccessProvider'
 import { BillingActions } from '@/components/billing/BillingActions'
 import { MEMBERSHIP_PRICING } from '@/lib/access/entitlements'
-
-const CORE_FEATURES = [
-  'Daily Reflect check-ins',
-  '7 days of Reflect and Pattern history',
-  'Up to 3 active goals',
-  '20 Clarity messages per month (up to 5/day)',
-  '3 recent Clarity conversations',
-  'Wins Only Village room with text chat',
-]
-
-const PLUS_FEATURES = [
-  'Full Reflect and goal history',
-  'Unlimited active goals',
-  '7, 30, 90-day, and all-time Pattern Map views',
-  '300 Clarity messages per month (up to 30/day)',
-  'Full Clarity conversation history',
-  'Every Village room with text, voice, and video',
-  'Reports and exports as they are released',
-]
+import { CORE_FEATURES, PLUS_FEATURES } from '@/lib/access/plan-features'
 
 function FeatureList({ features }: { features: string[] }) {
   return (
