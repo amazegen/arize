@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import MarketingPage from '@/components/marketing/MarketingPage'
 import { captureConfigured } from '@/lib/marketing/policy'
+import { marketingPaidCheckoutEnabled } from '@/lib/billing/checkout-state'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
@@ -12,6 +13,5 @@ export const metadata: Metadata = {
 }
 export default function LandingPage() {
   if (process.env.ARIZE_EDITION === 'student') notFound()
-  const paidCheckoutEnabled=process.env.STRIPE_EXPECTED_MODE==='live' && process.env.STRIPE_CHECKOUT_ENABLED==='true' && process.env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED==='true'
-  return <MarketingPage captureEnabled={captureConfigured(process.env)} paidCheckoutEnabled={paidCheckoutEnabled} />
+  return <MarketingPage captureEnabled={captureConfigured(process.env)} paidCheckoutEnabled={marketingPaidCheckoutEnabled(process.env)} />
 }

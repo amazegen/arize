@@ -10,6 +10,17 @@ export function billingAppOrigin(value: string | undefined) {
   return url.origin
 }
 
+// Opt-in for local and Preview testing of Core limits while checkout stays off.
+// It is honored only outside Vercel production and never with live Stripe, and
+// it relaxes nothing except the enforcement-needs-checkout launch rule.
+export const ENFORCEMENT_WITHOUT_CHECKOUT_FLAG = 'BILLING_ENFORCEMENT_WITHOUT_CHECKOUT_FOR_TESTING'
+
+export function enforcementWithoutCheckoutAllowed(env: BillingEnvironment) {
+  return env[ENFORCEMENT_WITHOUT_CHECKOUT_FLAG] === 'true'
+    && env.VERCEL_ENV !== 'production'
+    && env.STRIPE_EXPECTED_MODE !== 'live'
+}
+
 export function billingConfigErrors(env: BillingEnvironment) {
   const errors: string[] = []
   for (const flag of ['BILLING_ENFORCEMENT_ENABLED', 'STRIPE_CHECKOUT_ENABLED', 'NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED']) {
@@ -17,8 +28,12 @@ export function billingConfigErrors(env: BillingEnvironment) {
   }
   const checkout = env.STRIPE_CHECKOUT_ENABLED === 'true'
   const enforce = env.BILLING_ENFORCEMENT_ENABLED === 'true'
+  const testingOptIn = env[ENFORCEMENT_WITHOUT_CHECKOUT_FLAG]
+  if (testingOptIn !== undefined && !['true', 'false'].includes(testingOptIn)) errors.push(`${ENFORCEMENT_WITHOUT_CHECKOUT_FLAG} must be exactly true or false when set`)
+  if (testingOptIn === 'true' && env.VERCEL_ENV === 'production') errors.push(`${ENFORCEMENT_WITHOUT_CHECKOUT_FLAG} is for local and Preview testing only; remove it from Production`)
+  if (testingOptIn === 'true' && env.STRIPE_EXPECTED_MODE === 'live') errors.push(`${ENFORCEMENT_WITHOUT_CHECKOUT_FLAG} must never be combined with live Stripe`)
   if (checkout !== (env.NEXT_PUBLIC_BILLING_CHECKOUT_ENABLED === 'true')) errors.push('Checkout flags must match')
-  if (enforce && !checkout) errors.push('Membership enforcement requires available checkout')
+  if (enforce && !checkout && !enforcementWithoutCheckoutAllowed(env)) errors.push('Membership enforcement requires available checkout')
   if (!checkout && !enforce) return errors
   const mode = env.STRIPE_EXPECTED_MODE
   if (!['test', 'live'].includes(mode ?? '')) errors.push('STRIPE_EXPECTED_MODE must be test or live')
