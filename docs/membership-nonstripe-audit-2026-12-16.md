@@ -117,3 +117,30 @@ The state logic now lives in `lib/billing/checkout-state.ts` (`marketingPaidChec
 
 - **A:** set the Production variables and the `membership_launch` row (checklist above), and apply the M2 migration to production. All of these need Jaivien or production access.
 - **B:** the Stripe launch decision and live resources (product, prices, portal, webhook), the tax decision, legal approval, then a Production build with both checkout flags on. Out of scope here.
+
+## 6. Re-check on December 17, 2026 (branch `dex/b79bafe7c4d2`)
+
+Everything above was checked again against `main` at `6d6c950`, and it still holds:
+
+- The limits table matches the code and the migrations. No later migration changes `has_plus()`, the RLS windows, `goal_limit` or the coach quota. `20261124174225_adult_village_safety.sql` only adds more `room_allowed()` checks.
+- The enforcement-point list is complete. `getUserAccess()` has five callers: `app/(app)/layout.tsx`, `app/(app)/village/page.tsx`, `app/api/coach/route.ts`, `app/api/billing/access/route.ts` and `lib/native/server.ts`. No limit is enforced only in the UI.
+- The checkout-state tests still pass.
+
+New on this branch:
+
+- The pure steps of `getUserAccess()` now live in `lib/access/rollout.ts`: `isBillingEnforcementEnabled`, `rolloutDecision` and `grantsForExpectedMode`. Their behavior has not changed.
+- `tests/membership-activation.test.ts` covers the activation path from end to end:
+  - how the flag is read (the runtime accepts `TRUE`, but `billing:check` rejects anything other than exactly `true` or `false`)
+  - a missing row or RPC
+  - a row that is off, even when its mode does not match
+  - a mode mismatch
+  - grants filtered by livemode
+  - the order of the checks in `getUserAccess()`
+  - `has_plus()` reading only the `membership_launch` row
+- `vercel.json` turns off automatic Git deployments for `dex/b79bafe7c4d2`.
+
+Still for Jaivien:
+
+- The M2 migration (`20261216180000_align_core_friday_reflection_week.sql`) is on `main` but has not been applied to production.
+- Set the Production variables and the `membership_launch` row, using the checklist in section 2.
+- Make the Stripe launch decision.

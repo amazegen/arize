@@ -9,9 +9,10 @@ import {
 import { safeBillingError } from '@/lib/billing/safe-error'
 import { cookies } from 'next/headers'
 import { CONTINUITY_COOKIE, verifyContinuity } from './continuity'
+import { grantsForExpectedMode, isBillingEnforcementEnabled as enforcementFlagOn, rolloutDecision } from './rollout'
 
 export function isBillingEnforcementEnabled() {
-  return process.env.BILLING_ENFORCEMENT_ENABLED?.trim().toLowerCase() === 'true'
+  return enforcementFlagOn(process.env.BILLING_ENFORCEMENT_ENABLED)
 }
 
 export async function getUserAccess(
@@ -29,9 +30,9 @@ export async function getUserAccess(
   }
 
   const rollout = await supabase.rpc('membership_rollout_state')
-  if (rollout.error || !rollout.data) return unavailable()
-  if (rollout.data.enabled !== true) return resolveAccess([], false)
-  if (rollout.data.stripeMode !== process.env.STRIPE_EXPECTED_MODE) return unavailable()
+  const decision = rolloutDecision(rollout, process.env.STRIPE_EXPECTED_MODE)
+  if (decision === 'unavailable') return unavailable()
+  if (decision === 'billing_disabled') return resolveAccess([], false)
 
   const { data, error } = await supabase
     .from('access_grants')
@@ -48,8 +49,6 @@ export async function getUserAccess(
     return unavailable()
   }
 
-  const grants = ((data ?? []) as AccessGrantRecord[]).filter(grant =>
-    !['subscription', 'checkout_trial'].includes(grant.source)
-    || grant.metadata?.livemode === (process.env.STRIPE_EXPECTED_MODE === 'live'))
+  const grants = grantsForExpectedMode((data ?? []) as AccessGrantRecord[], process.env.STRIPE_EXPECTED_MODE)
   return resolveAccess(grants, true)
 }
